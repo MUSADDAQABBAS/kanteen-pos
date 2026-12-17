@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from django.db.models import Count, Max, QuerySet
@@ -18,6 +19,8 @@ from core.access import (
     IsManagerOrOwner,
     ReadAnyWriteManager,
     filter_by_outlet,
+    is_manager_or_owner,
+    require_outlet,
     user_of,
 )
 from core.exceptions import BusinessError
@@ -25,7 +28,8 @@ from core.models import BusinessSettings, Role, Terminal
 from core.serializers import PublicSettingsSerializer, TerminalSerializer
 from core.views import AuditedModelViewSet
 from customers.models import Customer
-from customers.serializers import CustomerSerializer
+from customers.serializers import CreditEntrySerializer, CustomerSerializer
+from customers.services import receive_payment
 
 from . import services
 from .models import HeldCart, Sale, Shift, SyncIssue
@@ -342,6 +346,51 @@ class CustomerViewSet(AuditedModelViewSet):
         if self.request.query_params.get("owing") == "1":
             qs = qs.filter(balance__gt=0)
         return qs
+
+    @action(detail=True)
+    def ledger(self, request: Request, pk: str | None = None) -> Response:
+        customer = self.get_object()
+        if not is_manager_or_owner(user_of(request)):
+            raise BusinessError("Only a manager can view a customer's statement.", code="forbidden")
+        qs = customer.ledger.select_related("sale", "outlet", "created_by").order_by("created_at", "id")
+        start, end = request.query_params.get("date_from"), request.query_params.get("date_to")
+        opening = Decimal("0")
+        if start:
+            before = qs.filter(created_at__date__lt=start).order_by("-created_at", "-id").first()
+            opening = before.balance_after if before else Decimal("0")
+            qs = qs.filter(created_at__date__gte=start)
+        if end:
+            qs = qs.filter(created_at__date__lte=end)
+        rows = list(qs[:2000])
+        return Response(
+            {
+                "customer": CustomerSerializer(customer).data,
+                "opening_balance": f"{opening:.2f}",
+                "closing_balance": f"{rows[-1].balance_after if rows else opening:.2f}",
+                "entries": CreditEntrySerializer(rows, many=True).data,
+            }
+        )
+
+    @action(detail=True, methods=["post"])
+    def payment(self, request: Request, pk: str | None = None) -> Response:
+        customer = self.get_object()
+        try:
+            amount = Decimal(str(request.data.get("amount", "")))
+        except Exception as exc:
+            raise BusinessError("Enter the amount received.") from exc
+        outlet_id = request.data.get("outlet")
+        outlet = require_outlet(user_of(request), int(outlet_id)) if outlet_id else None
+        entry = receive_payment(
+            actor=user_of(request),
+            customer_id=customer.pk,
+            amount=amount.quantize(Decimal("0.01")),
+            method=str(request.data.get("method", "cash")),
+            reference=str(request.data.get("reference", ""))[:80],
+            note=str(request.data.get("note", ""))[:255],
+            outlet=outlet,
+            request=request._request,
+        )
+        return Response(CreditEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
 
 
 class SyncIssueViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):  # type: ignore[type-arg]

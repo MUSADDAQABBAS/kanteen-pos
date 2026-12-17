@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Clock, CloudAlert, Receipt, ShoppingCart, Boxes, Package, PackagePlus, ScrollText, Settings, Truck, UserCog } from 'lucide-react'
+import { ChartColumn, Users, Wallet, Clock, CloudAlert, Receipt, ShoppingCart, Boxes, Package, PackagePlus, ScrollText, Settings, Truck, UserCog } from 'lucide-react'
 import type { Me } from '@/lib/types'
 
 export interface NavItem {
@@ -25,6 +25,14 @@ export const NAV: NavGroup[] = [
       { to: '/sales', label: 'Sales', icon: Receipt, show: backOffice },
       { to: '/shifts', label: 'Shifts', icon: Clock, show: backOffice },
       { to: '/sync-issues', label: 'Sales to review', icon: CloudAlert, show: backOffice },
+    ],
+  },
+  {
+    label: 'Money',
+    items: [
+      { to: '/reports', label: 'Reports', icon: ChartColumn, show: backOffice },
+      { to: '/expenses', label: 'Expenses', icon: Wallet, show: backOffice },
+      { to: '/customers', label: 'Customers', icon: Users, show: backOffice },
     ],
   },
   {

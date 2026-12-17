@@ -14,6 +14,9 @@ import { ReceivePage } from '@/pages/purchases/ReceivePage'
 import { SuppliersPage } from '@/pages/purchases/SuppliersPage'
 import { StockPage } from '@/pages/stock/StockPage'
 import { PosPage } from '@/pos/PosPage'
+import { CustomersPage } from '@/pages/money/CustomersPage'
+import { ExpensesPage } from '@/pages/money/ExpensesPage'
+import { ReportsPage } from '@/pages/money/ReportsPage'
 import { SalesPage } from '@/pages/sales/SalesPage'
 import { ShiftsPage } from '@/pages/sales/ShiftsPage'
 import { SyncIssuesPage } from '@/pages/sales/SyncIssuesPage'
@@ -66,6 +69,9 @@ export const router = createBrowserRouter([
             { path: 'sales', element: <SalesPage /> },
             { path: 'shifts', element: <ShiftsPage /> },
             { path: 'sync-issues', element: <SyncIssuesPage /> },
+            { path: 'expenses', element: <ExpensesPage /> },
+            { path: 'customers', element: <CustomersPage /> },
+            { path: 'reports', element: <ReportsPage /> },
           ] },
           { element: <Allow when={(me) => me.role === 'owner'} />, children: [
             { path: 'settings', element: <SettingsPage /> },

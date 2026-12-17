@@ -71,3 +71,18 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
   per manager per 5 minutes), so normal sign-ins on a shared counter PC never lock it.
 - **Browser tests** run against the production build with the service worker, using a separate test outlet
   (E2E / counter E1) reset by `manage.py e2e_setup`, which refuses to run in production.
+
+## Money and reports
+- **Report days are calendar days in Asia/Karachi.** Sales count on the day sold, refunds on the day refunded,
+  stock losses on the day recorded, expenses on their expense date.
+- **Net sales** = sales before discounts − discounts − refunds − sales tax. **Gross profit** = net sales − cost
+  of goods sold (sale cost snapshots minus refunded cost). **Net profit** = gross profit − waste − stock
+  shortages/adjustments (positive counts reduce the loss) − expenses. Comparison is the same number of days
+  immediately before.
+- **Expenses are voided, never deleted**; a receipt can be a photo or PDF (type checked from the file bytes).
+- **Customer payments** reduce the balance and are recorded in the credit ledger only; they are not sales.
+- **Exports**: CSV (UTF-8 with BOM for Excel) and real .xlsx files with number formats; text cells that look
+  like formulas are escaped.
+- **seed_demo** writes history in bulk for speed but builds every stock movement exactly like the stock engine;
+  it finishes by running the stock check. It refuses to run in production and, unless `--flush` is given,
+  on a database that already has products or sales.
