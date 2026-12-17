@@ -180,8 +180,9 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {}  # filled in campusmart/
 BACKUP_DIR = Path(env.str("BACKUP_DIR", default=str(REPO_DIR / "backups")))
 BACKUP_REMOTE = env.str("BACKUP_REMOTE", default="")  # rclone remote path, e.g. "offsite:campusmart"
 BACKUP_KEEP_DAYS = env.int("BACKUP_KEEP_DAYS", default=30)
-LOGIN_RATE_LIMIT = env.str("LOGIN_RATE_LIMIT", default="10/15m")
-PIN_RATE_LIMIT = env.str("PIN_RATE_LIMIT", default="5/5m")
+LOGIN_RATE_LIMIT = env.str("LOGIN_RATE_LIMIT", default="10/15m")  # failed sign-ins per username
+LOGIN_IP_RATE_LIMIT = env.str("LOGIN_IP_RATE_LIMIT", default="30/15m")  # failed sign-ins per IP
+PIN_RATE_LIMIT = env.str("PIN_RATE_LIMIT", default="5/5m")  # wrong PINs per manager
 
 # --- Logging: structured JSON in production, readable in development ------------------
 structlog.configure(

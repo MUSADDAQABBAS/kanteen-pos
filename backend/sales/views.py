@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from catalogue.models import Category, PriceHistory, Product, ProductType
 from catalogue.serializers import CategorySerializer, POSProductSerializer
 from core.access import (
+    IsManagerOrOwner,
     ReadAnyWriteManager,
     filter_by_outlet,
     user_of,
@@ -27,7 +28,7 @@ from customers.models import Customer
 from customers.serializers import CustomerSerializer
 
 from . import services
-from .models import HeldCart, Sale, Shift
+from .models import HeldCart, Sale, Shift, SyncIssue
 from .serializers import (
     CashInput,
     CashMovementSerializer,
@@ -40,6 +41,7 @@ from .serializers import (
     SaleListSerializer,
     SaleSerializer,
     ShiftSerializer,
+    SyncIssueSerializer,
     VoidInput,
 )
 
@@ -340,3 +342,29 @@ class CustomerViewSet(AuditedModelViewSet):
         if self.request.query_params.get("owing") == "1":
             qs = qs.filter(balance__gt=0)
         return qs
+
+
+class SyncIssueViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):  # type: ignore[type-arg]
+    """Offline sales the server could not accept, for a manager to retry or dismiss."""
+
+    serializer_class = SyncIssueSerializer
+    permission_classes = [IsManagerOrOwner]
+    filterset_fields = ["status", "outlet", "terminal"]
+
+    def get_queryset(self) -> QuerySet[SyncIssue]:
+        qs = SyncIssue.objects.select_related("terminal", "outlet", "submitted_by", "resolved_by")
+        return filter_by_outlet(qs, user_of(self.request))
+
+    @action(detail=True, methods=["post"])
+    def retry(self, request: Request, pk: str | None = None) -> Response:
+        issue = self.get_object()
+        sale = services.retry_issue(user=user_of(request), issue_id=issue.pk, request=request._request)
+        return Response({"status": "accepted", "receipt_no": sale.receipt_no})
+
+    @action(detail=True, methods=["post"])
+    def dismiss(self, request: Request, pk: str | None = None) -> Response:
+        issue = self.get_object()
+        services.dismiss_issue(
+            user=user_of(request), issue_id=issue.pk, note=str(request.data.get("note", "")), request=request._request
+        )
+        return Response(SyncIssueSerializer(SyncIssue.objects.get(pk=issue.pk)).data)

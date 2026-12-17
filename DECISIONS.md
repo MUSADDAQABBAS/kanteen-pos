@@ -59,3 +59,15 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
   F8 customer, F9 clear, Del remove line, +/- quantity, arrows select line. In payment: F2 cash, F3 card,
   F4 wallet, F6 exact, F7–F9 quick cash amounts, Enter complete.
 - **Toasts appear at the top centre** so they never cover the Pay button.
+
+## Offline
+- **Who is signed in is cached on the terminal** (IndexedDB) so the sale screen starts offline. It is not
+  a credential: every upload still needs the session cookie, and the server checks the user owns the shift.
+- **Stored sales are sent only by the cashier who made them.** If another user signs in, those sales wait
+  (and the status bar says so) instead of being refused.
+- **Refused offline sales go to "Sales to review".** A manager can retry (also into a shift already closed
+  from the back office) or dismiss with a note on how the money was handled. They are never deleted.
+- **Rate limits count failures only** (10 per username and 30 per IP per 15 minutes for sign-in, 5 wrong PINs
+  per manager per 5 minutes), so normal sign-ins on a shared counter PC never lock it.
+- **Browser tests** run against the production build with the service worker, using a separate test outlet
+  (E2E / counter E1) reset by `manage.py e2e_setup`, which refuses to run in production.

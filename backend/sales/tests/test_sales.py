@@ -233,3 +233,43 @@ def test_sync_stores_refused_sale_for_review(api, cashier, till, stocked, shift)
     good = till.payload([(stocked, "1", "60")], offline=True)
     assert api(cashier).post("/api/sales/sync/", good, format="json").json()["status"] == "synced"
     assert Notification.objects.filter(kind="sync_issue").count() == 1
+
+
+def test_sale_from_another_user_waits_instead_of_review(api, manager, till, stocked):
+    from sales.models import SyncIssue
+
+    res = api(manager).post("/api/sales/sync/", till.payload([(stocked, "1", "60")], offline=True), format="json")
+    assert res.status_code == 400 and res.json()["code"] == "wrong_user"
+    assert SyncIssue.objects.count() == 0
+
+
+def test_manager_retries_sale_into_closed_shift_and_dismisses(
+    api, cashier, manager, cashier_shift_closer, till, stocked, shift
+):
+    from sales.models import SyncIssue
+
+    late = till.payload([(stocked, "2", "60")], offline=True)
+    cashier_shift_closer(shift)
+    res = api(cashier).post("/api/sales/sync/", late, format="json")
+    assert res.json()["status"] == "review"
+    issue = SyncIssue.objects.get()
+    assert api(cashier).post(f"/api/sync-issues/{issue.id}/retry/").status_code == 403
+    res = api(manager).post(f"/api/sync-issues/{issue.id}/retry/")
+    assert res.status_code == 200, res.content
+    assert Sale.objects.get(receipt_no=late["receipt_no"]).total == Decimal("120.00")
+    issue.refresh_from_db()
+    assert issue.status == "accepted"
+    # A sale with payments that do not add up can only be dismissed, with a note.
+    bad = till.payload(
+        [(stocked, "1", "60")], offline=True, payments=[{"method": "cash", "amount": "10.00"}], total="60.00"
+    )
+    api(cashier).post("/api/sales/sync/", bad, format="json")
+    bad_issue = SyncIssue.objects.get(status="open")
+    assert api(manager).post(f"/api/sync-issues/{bad_issue.id}/retry/").status_code == 400
+    assert (
+        api(manager).post(f"/api/sync-issues/{bad_issue.id}/dismiss/", {"note": ""}, format="json").status_code == 400
+    )
+    res = api(manager).post(
+        f"/api/sync-issues/{bad_issue.id}/dismiss/", {"note": "Cashier paid the Rs 50 gap"}, format="json"
+    )
+    assert res.json()["status"] == "dismissed"

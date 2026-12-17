@@ -12,6 +12,7 @@ export interface CheckoutInput {
   payments: PaymentLine[]
   cashTendered: string
   cashierName: string
+  cashierId: number
   catalogueVersion: string | null
   approval: { username: string; pin: string } | null
 }
@@ -51,7 +52,7 @@ function build(input: CheckoutInput, sequence: number, offline: boolean) {
     change: moneyStr(tendered.minus(cash)), note: cart.note, offline,
   }
   const record = (status: OutboxRecord['status']): OutboxRecord => ({
-    id, terminalId: boot.terminal.id, shiftId: shift.id, sequence, status, payload, receipt, attempts: 0, lastError: '',
+    id, userId: input.cashierId, terminalId: boot.terminal.id, shiftId: shift.id, sequence, status, payload, receipt, attempts: 0, lastError: '',
     createdAt: soldAt, syncedAt: status === 'synced' ? soldAt : null,
   })
   return { record, totals }

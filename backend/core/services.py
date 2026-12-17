@@ -15,10 +15,13 @@ from .models import Outlet, Role, User
 
 def sign_in(request: HttpRequest, username: str, password: str) -> User:
     ip = audit.client_ip(request) or "unknown"
-    ratelimit.hit("login-ip", ip, settings.LOGIN_RATE_LIMIT)
-    ratelimit.hit("login-user", username.lower(), settings.LOGIN_RATE_LIMIT)
+    # Only failures count, so a busy shared counter PC is never locked out by normal sign-ins.
+    ratelimit.check("login-ip", ip, settings.LOGIN_IP_RATE_LIMIT)
+    ratelimit.check("login-user", username.lower(), settings.LOGIN_RATE_LIMIT)
     user = authenticate(request, username=username, password=password)
     if user is None:
+        ratelimit.fail("login-ip", ip, settings.LOGIN_IP_RATE_LIMIT)
+        ratelimit.fail("login-user", username.lower(), settings.LOGIN_RATE_LIMIT)
         audit.record("login_failed", user=None, entity_type="user", label=username[:150], request=request)
         raise BusinessError("Wrong username or password.", code="bad_credentials")
     login(request, user)
@@ -38,7 +41,7 @@ def verify_approval(
 ) -> User:
     """Check a manager/owner PIN for an action at an outlet. Rate-limited per approver."""
     key = approver_username.lower()
-    ratelimit.hit("pin", key, settings.PIN_RATE_LIMIT)
+    ratelimit.check("pin", key, settings.PIN_RATE_LIMIT)
     approver = User.objects.filter(username__iexact=approver_username, is_active=True).first()
     outlet_id = outlet if isinstance(outlet, int) else outlet.pk
     valid = (
@@ -48,6 +51,7 @@ def verify_approval(
         and (outlet_ids(approver) is None or outlet_id in (outlet_ids(approver) or []))
     )
     if not valid:
+        ratelimit.fail("pin", key, settings.PIN_RATE_LIMIT)
         audit.record(
             "approval_failed",
             user=request.user if request else None,  # type: ignore[arg-type]

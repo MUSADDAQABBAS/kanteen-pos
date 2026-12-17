@@ -24,6 +24,7 @@ export type OutboxStatus = 'pending' | 'synced' | 'review' | 'rejected'
 
 export interface OutboxRecord {
   id: string
+  userId: number
   terminalId: number
   shiftId: string
   sequence: number

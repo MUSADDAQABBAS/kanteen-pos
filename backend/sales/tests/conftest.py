@@ -76,3 +76,13 @@ def stocked(make_product: Any, buy: Any) -> Any:
     buy(juice, "100", "40")
     buy(juice, "50", "46")
     return juice
+
+
+@pytest.fixture
+def cashier_shift_closer(manager: Any) -> Callable[[Shift], Shift]:
+    """Manager closes a shift from the back office (no knowledge of the terminal's sequence)."""
+
+    def _close(shift: Shift) -> Shift:
+        return services.close_shift(user=manager, shift=shift, denominations={}, last_sequence_seen=0)
+
+    return _close

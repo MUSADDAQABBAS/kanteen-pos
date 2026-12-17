@@ -16,6 +16,7 @@ import { StockPage } from '@/pages/stock/StockPage'
 import { PosPage } from '@/pos/PosPage'
 import { SalesPage } from '@/pages/sales/SalesPage'
 import { ShiftsPage } from '@/pages/sales/ShiftsPage'
+import { SyncIssuesPage } from '@/pages/sales/SyncIssuesPage'
 
 function FullScreenLoading() {
   return (
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
             { path: 'suppliers', element: <SuppliersPage /> },
             { path: 'sales', element: <SalesPage /> },
             { path: 'shifts', element: <ShiftsPage /> },
+            { path: 'sync-issues', element: <SyncIssuesPage /> },
           ] },
           { element: <Allow when={(me) => me.role === 'owner'} />, children: [
             { path: 'settings', element: <SettingsPage /> },

@@ -8,6 +8,7 @@ router.register("shifts", views.ShiftViewSet, basename="shift")
 router.register("sales", views.SaleViewSet, basename="sale")
 router.register("held-carts", views.HeldCartViewSet, basename="held-cart")
 router.register("customers", views.CustomerViewSet, basename="customer")
+router.register("sync-issues", views.SyncIssueViewSet, basename="sync-issue")
 
 urlpatterns = [
     path("pos/terminals/", views.POSTerminalsView.as_view()),

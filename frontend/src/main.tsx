@@ -8,8 +8,10 @@ import { AuthProvider } from './auth/AuthProvider'
 import { ApiError } from './lib/api'
 import { applyTheme } from './lib/theme'
 import './index.css'
+import { registerSW } from 'virtual:pwa-register'
 
 applyTheme()
+if (import.meta.env.PROD) registerSW({ immediate: true })
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme())
 
 const queryClient = new QueryClient({

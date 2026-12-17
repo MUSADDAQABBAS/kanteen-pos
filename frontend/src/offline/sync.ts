@@ -11,6 +11,8 @@ export interface SyncState {
   pending: number
   review: number
   signInNeeded: boolean
+  /** Sales stored by another user that wait until they sign in. */
+  otherUser: number
   lastError: string
 }
 
@@ -19,12 +21,13 @@ type Listener = (s: SyncState) => void
 const BACKOFF = [2000, 5000, 15000, 30000, 60000]
 
 class SyncEngine {
-  private state: SyncState = { online: navigator.onLine, syncing: false, pending: 0, review: 0, signInNeeded: false, lastError: '' }
+  private state: SyncState = { online: navigator.onLine, syncing: false, pending: 0, review: 0, signInNeeded: false, otherUser: 0, lastError: '' }
   private listeners = new Set<Listener>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private running = false
   private failures = 0
   private started = false
+  private userId: number | null = null
 
   start(): void {
     if (this.started) return
@@ -33,6 +36,13 @@ class SyncEngine {
     window.addEventListener('offline', () => this.set({ online: false }))
     void this.refreshCounts()
     this.kick()
+  }
+
+  setUser(id: number | null): void {
+    if (id === this.userId) return
+    this.userId = id
+    void this.refreshCounts()
+    if (id !== null) this.kick()
   }
 
   subscribe(fn: Listener): () => void {
@@ -57,11 +67,12 @@ class SyncEngine {
   }
 
   async refreshCounts(): Promise<void> {
-    const [pending, review] = await Promise.all([
+    const [pending, review, mine] = await Promise.all([
       db.outbox.where('status').equals('pending').count(),
       db.outbox.where('status').anyOf('review', 'rejected').count(),
+      db.outbox.where('status').equals('pending').filter((r) => r.userId === this.userId).count(),
     ])
-    this.set({ pending, review })
+    this.set({ pending, review, otherUser: pending - mine })
   }
 
   /** Try to sync now (cancels any back-off wait). */
@@ -82,7 +93,8 @@ class SyncEngine {
     this.set({ syncing: true })
     try {
       for (;;) {
-        const next = await db.outbox.where('status').equals('pending').sortBy('createdAt')
+        if (this.userId === null) break
+        const next = await db.outbox.where('status').equals('pending').filter((r) => r.userId === this.userId).sortBy('createdAt')
         const record = next.sort((a, b) => (a.terminalId - b.terminalId) || (a.sequence - b.sequence))[0]
         if (!record) break
         const ok = await this.send(record)
@@ -119,7 +131,7 @@ class SyncEngine {
         this.schedule(BACKOFF[Math.min(this.failures++, BACKOFF.length - 1)]!)
         return false
       }
-      if (e.status === 401 || e.status === 403) {
+      if (e.status === 401 || e.status === 403 || e.code === 'wrong_user') {
         this.set({ signInNeeded: true, lastError: e.message, online: true })
         this.schedule(30000)
         return false

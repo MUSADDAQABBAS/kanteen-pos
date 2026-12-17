@@ -338,6 +338,7 @@ class HeldCartSerializer(serializers.ModelSerializer[HeldCart]):
 
 
 class SyncIssueSerializer(serializers.ModelSerializer[SyncIssue]):
+    lines = serializers.SerializerMethodField()
     terminal_code = serializers.CharField(source="terminal.code", read_only=True)
     outlet_name = serializers.CharField(source="outlet.name", read_only=True)
     submitted_by_name = serializers.CharField(source="submitted_by.name", read_only=True)
@@ -356,6 +357,7 @@ class SyncIssueSerializer(serializers.ModelSerializer[SyncIssue]):
             "receipt_no",
             "submitted_by_name",
             "payload",
+            "lines",
             "error",
             "total",
             "status",
@@ -363,4 +365,20 @@ class SyncIssueSerializer(serializers.ModelSerializer[SyncIssue]):
             "resolved_by_name",
             "resolved_at",
             "created_at",
+        ]
+
+    def get_lines(self, issue: SyncIssue) -> list[dict[str, Any]]:
+        from catalogue.models import Product
+
+        items = (issue.payload.get("items") or []) if isinstance(issue.payload, dict) else []
+        ids = [i.get("product") for i in items if isinstance(i, dict) and isinstance(i.get("product"), int)]
+        names: dict[Any, str] = dict(Product.objects.filter(pk__in=ids).values_list("pk", "name"))
+        return [
+            {
+                "name": names.get(i.get("product"), f"Unknown product #{i.get('product')}"),
+                "quantity": str(i.get("quantity", "")),
+                "unit_price": str(i.get("unit_price", "")),
+            }
+            for i in items
+            if isinstance(i, dict)
         ]

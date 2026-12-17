@@ -49,6 +49,14 @@ def test_wrong_password_is_rejected_and_rate_limited(cashier):
     assert AuditLog.objects.filter(action="login_failed").count() == 10
 
 
+def test_successful_logins_never_lock_a_shared_counter(make_user, outlet):
+    client = APIClient()
+    for i in range(25):
+        make_user("cashier", [outlet], username=f"c{i}")
+        res = client.post("/api/auth/login/", {"username": f"c{i}", "password": "Str0ng-pass!"}, format="json")
+        assert res.status_code == 200
+
+
 def test_unauthenticated_api_is_blocked(db):
     assert APIClient().get("/api/outlets/").status_code == 403
     res = APIClient().get("/api/auth/me/")

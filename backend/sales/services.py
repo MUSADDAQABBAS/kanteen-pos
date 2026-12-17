@@ -245,7 +245,9 @@ def close_shift(
 
 def _require_shift_user(shift: Shift, user: User) -> None:
     if shift.user_id != user.pk:
-        raise BusinessError(f"This shift belongs to {shift.user.name}. Sign in as them or open your own shift.")
+        raise BusinessError(
+            f"This shift belongs to {shift.user.name}. Sign in as them or open your own shift.", code="wrong_user"
+        )
 
 
 # --- Completing a sale -----------------------------------------------------------------------
@@ -296,13 +298,15 @@ def discount_limit(user: User) -> Decimal | None:
     return s.manager_discount_limit_pct if user.role == Role.MANAGER else s.cashier_discount_limit_pct
 
 
-def complete_sale(*, user: User, data: SaleIn, request: Any = None) -> tuple[Sale, bool]:
+def complete_sale(
+    *, user: User, data: SaleIn, request: Any = None, allow_closed_shift: bool = False
+) -> tuple[Sale, bool]:
     """Record a sale. Idempotent on ``data.id``: a repeat returns the existing sale unchanged."""
     existing = Sale.objects.filter(pk=data.id).first()
     if existing is not None:
         return _same_sale(existing, data), False
     try:
-        return _create_sale(user=user, data=data, request=request), True
+        return _create_sale(user=user, data=data, request=request, allow_closed_shift=allow_closed_shift), True
     except IntegrityError:
         # Another request with the same id won the race: return what it saved.
         existing = Sale.objects.filter(pk=data.id).first()
@@ -320,7 +324,7 @@ def _same_sale(existing: Sale, data: SaleIn) -> Sale:
 
 
 @transaction.atomic
-def _create_sale(*, user: User, data: SaleIn, request: Any) -> Sale:
+def _create_sale(*, user: User, data: SaleIn, request: Any, allow_closed_shift: bool = False) -> Sale:
     terminal = Terminal.objects.select_related("outlet").filter(pk=data.terminal).first()
     if terminal is None:
         raise BusinessError("Unknown terminal.", code="bad_terminal")
@@ -331,7 +335,7 @@ def _create_sale(*, user: User, data: SaleIn, request: Any) -> Sale:
     shift = Shift.objects.select_related("user").filter(pk=data.shift, terminal=terminal).first()
     if shift is None:
         raise BusinessError("The shift for this sale was not found on this terminal.", code="bad_shift")
-    if shift.status != Shift.Status.OPEN:
+    if shift.status != Shift.Status.OPEN and not allow_closed_shift:
         raise BusinessError("The shift for this sale is already closed.", code="shift_closed")
     _require_shift_user(shift, user)
     if data.receipt_no != receipt_number(terminal, data.sequence):
@@ -826,7 +830,7 @@ def refund_sale(
 # --- Offline sync -----------------------------------------------------------------------------
 
 # Refusals that mean "this request is wrong", not "this sale needs a person to look at it".
-NOT_REVIEWABLE = {"bad_terminal", "id_conflict"}
+NOT_REVIEWABLE = {"bad_terminal", "id_conflict", "wrong_user"}
 
 
 def sync_sale(*, user: User, data: SaleIn, request: Any = None) -> tuple[Sale | None, SyncIssue | None]:
@@ -868,4 +872,59 @@ def record_issue(*, user: User, data: SaleIn, error: str) -> SyncIssue:
             message=f"The server could not accept this offline sale: {error}",
             link="/sync-issues",
         )
+    return issue
+
+
+@transaction.atomic
+def retry_issue(*, user: User, issue_id: int, request: Any = None) -> Sale:
+    """Manager retries a refused sale (e.g. after fixing a product, or the shift was closed early)."""
+    from .serializers import SaleInput
+
+    issue = SyncIssue.objects.select_for_update().select_related("submitted_by").get(pk=issue_id)
+    require_outlet(user, issue.outlet)
+    if issue.status != SyncIssue.Status.OPEN:
+        raise BusinessError("This sale was already dealt with.")
+    ser = SaleInput(data=issue.payload)
+    if not ser.is_valid():
+        raise BusinessError("The stored sale is damaged and cannot be accepted. Dismiss it with a note.")
+    data = ser.to_sale_in(issue.payload)
+    sale, _ = complete_sale(user=issue.submitted_by, data=data, request=request, allow_closed_shift=True)
+    issue.status = SyncIssue.Status.ACCEPTED
+    issue.resolved_by = user
+    issue.resolved_at = timezone.now()
+    issue.resolution_note = f"Accepted as {sale.receipt_no}"
+    issue.save()
+    audit.record(
+        "sync_issue_accepted",
+        user=user,
+        entity=issue,
+        outlet=issue.outlet,
+        request=request,
+        new={"receipt": sale.receipt_no, "total": sale.total},
+    )
+    return sale
+
+
+@transaction.atomic
+def dismiss_issue(*, user: User, issue_id: int, note: str, request: Any = None) -> SyncIssue:
+    issue = SyncIssue.objects.select_for_update().get(pk=issue_id)
+    require_outlet(user, issue.outlet)
+    if issue.status != SyncIssue.Status.OPEN:
+        raise BusinessError("This sale was already dealt with.")
+    if not note.strip():
+        raise BusinessError("Explain why the sale is dismissed (for example how the money was handled).")
+    issue.status = SyncIssue.Status.DISMISSED
+    issue.resolved_by = user
+    issue.resolved_at = timezone.now()
+    issue.resolution_note = note
+    issue.save()
+    audit.record(
+        "sync_issue_dismissed",
+        user=user,
+        entity=issue,
+        outlet=issue.outlet,
+        request=request,
+        old={"error": issue.error},
+        new={"note": note, "total": issue.total},
+    )
     return issue

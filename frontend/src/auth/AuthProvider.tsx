@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as React from 'react'
 import { api, ApiError } from '@/lib/api'
 import { setCurrencySymbol } from '@/lib/format'
+import { db, getKV, setKV } from '@/offline/db'
+import { sync } from '@/offline/sync'
 import type { BusinessSettings, Me } from '@/lib/types'
 
 interface AuthState {
@@ -23,9 +25,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return await api<Me>('auth/me/')
+        const me = await api<Me | null>('auth/me/', { timeoutMs: 8000 })
+        if (!me) await db.kv.delete('me')
+        return me
       } catch (err) {
         if (err instanceof ApiError && (err.status === 403 || err.status === 401)) return null
+        // Offline: keep working as the last signed-in user (the server still checks the session on sync).
+        if (err instanceof ApiError && err.isNetwork) {
+          const cached = await getKV<Me>('me')
+          if (cached) return cached
+        }
         throw err
       }
     },
@@ -35,13 +44,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const me = meQuery.data ?? null
   const settingsQuery = useQuery({
     queryKey: ['settings'],
-    queryFn: () => api<BusinessSettings>('settings/'),
+    queryFn: async () => {
+      try {
+        const s = await api<BusinessSettings>('settings/', { timeoutMs: 8000 })
+        await setKV('settings', s)
+        return s
+      } catch (err) {
+        const cached = err instanceof ApiError && err.isNetwork ? await getKV<BusinessSettings>('settings') : undefined
+        if (cached) return cached
+        throw err
+      }
+    },
     enabled: !!me,
     staleTime: 5 * 60 * 1000,
   })
   React.useEffect(() => {
     if (settingsQuery.data) setCurrencySymbol(settingsQuery.data.currency_symbol)
   }, [settingsQuery.data])
+  React.useEffect(() => {
+    sync.setUser(me?.id ?? null)
+    // Remember who is signed in so the sale screen can start while offline.
+    if (me) void setKV('me', me)
+  }, [me])
 
   const value = React.useMemo<AuthState>(
     () => ({
@@ -56,6 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           await api('auth/logout/', { method: 'POST' })
         } finally {
+          await db.kv.delete('me')
           qc.clear()
           qc.setQueryData(['me'], null)
         }

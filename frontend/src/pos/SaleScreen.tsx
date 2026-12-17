@@ -59,7 +59,7 @@ function Status() {
   }
   return (
     <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground" role="status">
-      <Wifi className="size-4 text-primary" /> Online{s.review ? <span className="ml-1 rounded bg-destructive-soft px-1.5 text-destructive-soft-foreground">{s.review} need review</span> : null}
+      <Wifi className="size-4 text-primary" /> Online{s.otherUser ? <span className="ml-1">· {s.otherUser} waiting for another cashier</span> : null}{s.review ? <span className="ml-1 rounded bg-destructive-soft px-1.5 text-destructive-soft-foreground">{s.review} need review</span> : null}
     </span>
   )
 }
@@ -142,7 +142,7 @@ export function SaleScreen({ boot, catalogue, onRefreshCatalogue, onShiftClosed 
     setBusy(true)
     setPayError('')
     try {
-      const receipt = await checkout({ boot, cart, payments, cashTendered, cashierName: me.name, catalogueVersion: catalogue?.version ?? null, approval: overLimit ? approval : null })
+      const receipt = await checkout({ boot, cart, payments, cashTendered, cashierName: me.name, cashierId: me.id, catalogueVersion: catalogue?.version ?? null, approval: overLimit ? approval : null })
       if (cart.holdId) {
         await db.holds.update(cart.holdId, { deleted: true, dirty: true })
         void pushHolds()

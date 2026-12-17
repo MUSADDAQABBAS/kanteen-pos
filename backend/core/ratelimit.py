@@ -23,19 +23,30 @@ class RateLimited(BusinessError):
     status_code = 429
 
 
-def hit(scope: str, key: str, rate: str) -> None:
-    """Count one attempt; raise RateLimited when the window's limit is exceeded."""
+def _key(scope: str, key: str) -> str:
+    return f"rl:{scope}:{key}"
+
+
+def check(scope: str, key: str, rate: str) -> None:
+    """Refuse when this key already had too many failures in the window."""
     limit, window = parse_rate(rate)
-    cache_key = f"rl:{scope}:{key}"
-    added = cache.add(cache_key, 1, timeout=window)
-    count = 1 if added else cache.incr(cache_key)
-    if count > limit:
+    if int(cache.get(_key(scope, key)) or 0) >= limit:
         minutes = max(1, window // 60)
         raise RateLimited(
-            f"Too many attempts. Wait {minutes} minute{'s' if minutes > 1 else ''} and try again.",
+            f"Too many failed attempts. Wait {minutes} minute{'s' if minutes > 1 else ''} and try again.",
             code="rate_limited",
         )
 
 
+def fail(scope: str, key: str, rate: str) -> None:
+    """Count one failed attempt."""
+    _, window = parse_rate(rate)
+    if not cache.add(_key(scope, key), 1, timeout=window):
+        try:
+            cache.incr(_key(scope, key))
+        except ValueError:
+            cache.set(_key(scope, key), 1, timeout=window)
+
+
 def reset(scope: str, key: str) -> None:
-    cache.delete(f"rl:{scope}:{key}")
+    cache.delete(_key(scope, key))
