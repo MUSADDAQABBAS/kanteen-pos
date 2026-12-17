@@ -8,6 +8,7 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class Role(models.TextChoices):
@@ -190,6 +191,7 @@ class NotificationKind(models.TextChoices):
     SYNC_ISSUE = "sync_issue", "Sale needs review"
     CASH_DIFFERENCE = "cash_difference", "Cash difference"
     BACKUP = "backup", "Backup"
+    ACCOUNT_REQUEST = "account_request", "Account request"
 
 
 class NotificationLevel(models.TextChoices):
@@ -215,3 +217,36 @@ class Notification(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class AccountRequest(models.Model):
+    """Someone asked for a staff account from the login page. Nobody can sign in until the owner approves."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    username = models.CharField(max_length=150)
+    display_name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=40, blank=True)
+    message = models.CharField(max_length=255, blank=True, help_text="Which outlet / job, in their words")
+    password_hash = models.CharField(max_length=128)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    decided_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True)
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("username"), condition=Q(status="pending"), name="account_request_pending_username_unique"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.display_name} ({self.username})"

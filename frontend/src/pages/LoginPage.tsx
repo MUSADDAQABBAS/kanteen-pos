@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { LogoMark } from '@/components/Logo'
 import { homePath } from '@/components/layout/nav'
@@ -59,7 +59,8 @@ export function LoginPage() {
             Sign in
           </Button>
         </form>
-        <p className="mt-4 text-center text-[12px] text-muted-foreground">Forgot your password? Ask the owner to reset it.</p>
+        <p className="mt-4 text-center text-sm text-muted-foreground">New staff member? <Link to="/register" className="font-medium text-primary underline-offset-4 hover:underline">Request an account</Link></p>
+        <p className="mt-1 text-center text-[12px] text-muted-foreground">Forgot your password? Ask the owner to reset it.</p>
       </div>
     </div>
   )

@@ -12,6 +12,7 @@ import { api, type Page } from '@/lib/api'
 import { fmtDateTime, titleCase } from '@/lib/format'
 import { fieldErrors, useAction } from '@/lib/hooks'
 import type { Outlet, Role, User } from '@/lib/types'
+import { AccountRequests } from './AccountRequests'
 
 export function UsersTab() {
   const [page, setPage] = React.useState(1)
@@ -29,6 +30,7 @@ export function UsersTab() {
   ]
   return (
     <>
+      {outlets.data && <AccountRequests outlets={outlets.data} />}
       <div className="mb-3 flex justify-end">
         <Button onClick={() => setEditing('new')} disabled={!outlets.data}><Plus /> Add user</Button>
       </div>

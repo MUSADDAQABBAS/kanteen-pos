@@ -2,6 +2,10 @@
 
 ## Part 1: For cashiers
 
+### Getting an account
+On the sign-in page choose **Request an account**, fill in your name, a username and a password, and send it.
+The owner approves it and chooses your outlet; after that you sign in with that username and password.
+
 ### Start of the day
 1. Sign in with your username and password. The **sale screen** opens.
 2. Count the cash in the drawer and type it in **Open your shift**.
@@ -112,5 +116,8 @@ If sales are still waiting to sync, connect to the internet and wait a moment be
 - **Settings**: business details, receipt header, footer and logo, sales tax %, discount limits for managers
   and cashiers, whether managers can see cost and profit, scanner timing, quick cash amounts, outlets,
   counters (terminals) and staff accounts.
+- **Account requests**: new staff can ask for an account from the sign-in page. Requests appear at the top of
+  Settings → Users (and as an alert). Choose the role and outlets and approve, or reject with a reason. Nobody
+  can sign in or pick their own role until you approve.
 - **Audit log**: sign-ins, price changes, discounts, voids, refunds, stock changes, user and settings
   changes: who did it, when, and the old and new values.

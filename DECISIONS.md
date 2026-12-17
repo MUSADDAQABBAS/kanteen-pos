@@ -110,3 +110,7 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
   HSTS for one year. HSTS preload is left to the domain owner. drf-spectacular schema-inference warnings are
   silenced because they only affect the API docs page.
 - **Let's Encrypt contact email is optional** (`ACME_EMAIL`); Caddy works without it.
+
+- **Staff can request an account from the sign-in page; the owner approves it.** A request is stored separately
+  from users (password hashed at once), grants no access, and the person cannot choose their role or outlets.
+  Requests are CSRF-protected and limited to 5 per IP per hour. Only the owner sees requests and their alerts.

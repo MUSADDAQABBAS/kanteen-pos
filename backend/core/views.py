@@ -23,8 +23,20 @@ from rest_framework.views import APIView
 from . import audit, services
 from .access import IsManagerOrOwner, IsOwner, accessible_outlets, filter_by_outlet, outlet_ids, user_of
 from .exceptions import BusinessError
-from .models import AuditLog, BusinessSettings, Notification, Outlet, Role, Terminal, User
+from .models import (
+    AccountRequest,
+    AuditLog,
+    BusinessSettings,
+    Notification,
+    NotificationKind,
+    Outlet,
+    Role,
+    Terminal,
+    User,
+)
 from .serializers import (
+    AccountRequestSerializer,
+    ApproveRequestSerializer,
     AuditLogSerializer,
     ChangePasswordSerializer,
     LoginSerializer,
@@ -32,6 +44,7 @@ from .serializers import (
     NotificationSerializer,
     OutletSerializer,
     PublicSettingsSerializer,
+    RegisterSerializer,
     SetPinSerializer,
     SettingsSerializer,
     TerminalSerializer,
@@ -327,6 +340,8 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-a
                 Notification.read_by.through.objects.filter(notification_id=OuterRef("pk"), user_id=user.pk or 0)
             )
         )
+        if user.role != Role.OWNER:  # type: ignore[union-attr]
+            qs = qs.exclude(kind=NotificationKind.ACCOUNT_REQUEST)
         ids = outlet_ids(user)  # type: ignore[arg-type]
         if ids is not None:
             qs = qs.filter(Q(outlet__in=ids) | Q(outlet__isnull=True))
@@ -351,3 +366,49 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-a
         notification = self.get_object()
         notification.read_by.add(request.user)  # type: ignore[arg-type]
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RegisterView(APIView):
+    """Public 'request an account' form. Creates a request, never a usable login."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=RegisterSerializer, responses={201: None})
+    @method_decorator(csrf_protect)
+    def post(self, request: Request) -> Response:
+        ser = RegisterSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        services.request_account(data=dict(ser.validated_data), request=request._request)
+        return Response({"detail": "Request sent. The owner will set up your account."}, status=status.HTTP_201_CREATED)
+
+
+class AccountRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):  # type: ignore[type-arg]
+    serializer_class = AccountRequestSerializer
+    permission_classes = [IsOwner]
+    queryset = AccountRequest.objects.select_related("decided_by")
+    filterset_fields = ["status"]
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request: Request, pk: str | None = None) -> Response:
+        ser = ApproveRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        user = services.approve_request(
+            actor=user_of(request),
+            request_id=int(pk or 0),
+            role=d["role"],
+            outlets=d.get("outlets", []),
+            pin=d.get("pin", ""),
+            request=request._request,
+        )
+        return Response(UserSerializer(user).data)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request: Request, pk: str | None = None) -> Response:
+        req = services.reject_request(
+            actor=user_of(request),
+            request_id=int(pk or 0),
+            note=str(request.data.get("note", "")),
+            request=request._request,
+        )
+        return Response(AccountRequestSerializer(req).data)

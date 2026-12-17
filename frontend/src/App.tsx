@@ -7,6 +7,7 @@ import type { Me } from '@/lib/types'
 import { AccountPage } from '@/pages/AccountPage'
 import { AuditLogPage } from '@/pages/AuditLogPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { RegisterPage } from '@/pages/RegisterPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { ProductsPage } from '@/pages/products/ProductsPage'
 import { PurchasesPage } from '@/pages/purchases/PurchasesPage'
@@ -52,6 +53,7 @@ function Home() {
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
   {
     element: <RequireAuth />,
     children: [

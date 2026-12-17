@@ -184,6 +184,7 @@ BACKUP_REMOTE = env.str("BACKUP_REMOTE", default="")  # rclone remote path, e.g.
 BACKUP_KEEP_DAYS = env.int("BACKUP_KEEP_DAYS", default=30)
 LOGIN_RATE_LIMIT = env.str("LOGIN_RATE_LIMIT", default="10/15m")  # failed sign-ins per username
 LOGIN_IP_RATE_LIMIT = env.str("LOGIN_IP_RATE_LIMIT", default="30/15m")  # failed sign-ins per IP
+REGISTER_RATE_LIMIT = env.str("REGISTER_RATE_LIMIT", default="5/60m")  # account requests per IP
 PIN_RATE_LIMIT = env.str("PIN_RATE_LIMIT", default="5/5m")  # wrong PINs per manager
 
 # --- Logging: structured JSON in production, readable in development ------------------

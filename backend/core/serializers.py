@@ -6,7 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from .access import can_see_cost, is_manager_or_owner
-from .models import AuditLog, BusinessSettings, Notification, Outlet, Role, Terminal, User
+from .models import AccountRequest, AuditLog, BusinessSettings, Notification, Outlet, Role, Terminal, User
 
 
 class OutletSerializer(serializers.ModelSerializer[Outlet]):
@@ -205,3 +205,41 @@ class SetPinSerializer(serializers.Serializer[dict[str, str]]):
 class ChangePasswordSerializer(serializers.Serializer[dict[str, str]]):
     current_password = serializers.CharField(max_length=128, trim_whitespace=False)
     new_password = serializers.CharField(max_length=128, trim_whitespace=False)
+
+
+class RegisterSerializer(serializers.Serializer[dict[str, str]]):
+    display_name = serializers.CharField(max_length=120)
+    username = serializers.RegexField(
+        r"^[\w.@+-]{3,150}$", error_messages={"invalid": "Use 3 or more letters, digits or . @ + - _ (no spaces)."}
+    )
+    phone = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    message = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    password = serializers.CharField(max_length=128, trim_whitespace=False)
+
+
+class AccountRequestSerializer(serializers.ModelSerializer[AccountRequest]):
+    decided_by_name = serializers.CharField(source="decided_by.name", read_only=True, default=None)
+
+    class Meta:
+        model = AccountRequest
+        fields = [
+            "id",
+            "username",
+            "display_name",
+            "phone",
+            "message",
+            "status",
+            "created_at",
+            "ip_address",
+            "decided_by_name",
+            "decided_at",
+            "decision_note",
+        ]
+
+
+class ApproveRequestSerializer(serializers.Serializer[dict[str, Any]]):
+    role = serializers.ChoiceField(choices=Role.choices)
+    outlets = serializers.PrimaryKeyRelatedField(many=True, queryset=Outlet.objects.all(), required=False)
+    pin = serializers.RegexField(
+        r"^\d{4,6}$", required=False, allow_blank=True, error_messages={"invalid": "PIN must be 4 to 6 digits."}
+    )
