@@ -18,3 +18,21 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
   transaction, at the source's average cost.
 - **Supplier returns** leave stock at the current average cost; the credit amount defaults to that value
   and can be edited.
+- **Prepared items** use their estimated cost as cost of goods sold, both when stock is tracked
+  (production enters stock at the estimate) and when it is not. Prepared items cannot be purchased.
+- **Ingredients** have no selling price and always track stock. They leave stock as `usage`
+  (manual entry or count difference), which is excluded from waste/shortage in profit and loss.
+- **Received purchases are final.** Mistakes are corrected with a supplier return, so the stock
+  ledger and supplier balance never change behind the user's back.
+- **Last purchase cost** is stored on the product for reference (margins, CSV); stock valuation
+  always uses the outlet's weighted average cost.
+- **Managers who may not see cost can still enter purchases** (they are typing the supplier's
+  invoice), but cost, average cost, stock value and profit are hidden everywhere else.
+- **CSV import is all-or-nothing:** the preview lists every row's errors and the import is refused
+  until the file is clean. Rows match existing products by SKU, then by barcode.
+- **CSV exports escape cells starting with = + - @** to prevent spreadsheet formula injection.
+
+## Selling
+- **Scanner detection** uses the average gap between keys (default 35 ms) and treats a pause longer
+  than 4 × the threshold as a new burst. If a text box had focus, its value is restored to what it
+  was before the scan. Fields marked `data-scan="native"` (search boxes, barcode fields) keep the scan.

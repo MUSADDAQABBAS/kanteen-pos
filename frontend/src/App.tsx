@@ -8,6 +8,11 @@ import { AccountPage } from '@/pages/AccountPage'
 import { AuditLogPage } from '@/pages/AuditLogPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
+import { ProductsPage } from '@/pages/products/ProductsPage'
+import { PurchasesPage } from '@/pages/purchases/PurchasesPage'
+import { ReceivePage } from '@/pages/purchases/ReceivePage'
+import { SuppliersPage } from '@/pages/purchases/SuppliersPage'
+import { StockPage } from '@/pages/stock/StockPage'
 
 function FullScreenLoading() {
   return (
@@ -47,6 +52,13 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Home /> },
           { path: 'account', element: <AccountPage /> },
+          { path: 'products', element: <ProductsPage /> },
+          { element: <Allow when={(me) => me.permissions.back_office} />, children: [
+            { path: 'stock', element: <StockPage /> },
+            { path: 'purchases', element: <PurchasesPage /> },
+            { path: 'purchases/new', element: <ReceivePage /> },
+            { path: 'suppliers', element: <SuppliersPage /> },
+          ] },
           { element: <Allow when={(me) => me.role === 'owner'} />, children: [
             { path: 'settings', element: <SettingsPage /> },
             { path: 'audit', element: <AuditLogPage /> },

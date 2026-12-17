@@ -92,3 +92,130 @@ export interface AuditEntry {
   new_values: Record<string, unknown> | null
   ip_address: string | null
 }
+
+export type ProductType = 'packaged' | 'prepared' | 'ingredient'
+
+export interface Category {
+  id: number
+  name: string
+  sort_order: number
+  is_active: boolean
+}
+
+export interface Unit {
+  id: number
+  name: string
+  symbol: string
+  allow_decimal: boolean
+}
+
+export interface Product {
+  id: number
+  name: string
+  sku: string | null
+  product_type: ProductType
+  category: number | null
+  category_name: string | null
+  unit: number
+  unit_symbol: string
+  allow_decimal: boolean
+  sale_price: string
+  cost_price?: string
+  track_stock: boolean
+  reorder_level: string
+  image: string | null
+  is_active: boolean
+  barcodes: string[]
+  outlet_prices: { outlet: number; sale_price: string }[]
+  stock_quantity: string | null
+  avg_cost?: string | null
+  needs_count: boolean | null
+  created_at: string
+  updated_at: string
+}
+
+export interface PriceChange {
+  id: number
+  outlet: number | null
+  outlet_name: string | null
+  old_sale_price: string | null
+  new_sale_price: string | null
+  old_cost_price?: string | null
+  new_cost_price?: string | null
+  changed_by_name: string | null
+  changed_at: string
+  note: string
+}
+
+export interface Movement {
+  id: number
+  created_at: string
+  product: number
+  product_name: string
+  outlet: number
+  outlet_name: string
+  kind: string
+  kind_label: string
+  quantity: string
+  unit_cost?: string
+  value?: string
+  balance_after: string
+  avg_cost_after?: string
+  reason: string
+  reference_type: string
+  reference_id: string
+  user_name: string | null
+}
+
+export interface Supplier {
+  id: number
+  name: string
+  contact_person: string
+  phone: string
+  email: string
+  address: string
+  notes: string
+  opening_balance: string
+  is_active: boolean
+  balance: string | null
+  created_at: string
+}
+
+export interface PurchaseItem {
+  id: number
+  product: number
+  product_name: string
+  unit_symbol: string
+  quantity: string
+  unit_cost: string
+  line_total: string
+  expiry_date: string | null
+}
+
+export interface Purchase {
+  id: number
+  outlet: number
+  outlet_name: string
+  supplier: number
+  supplier_name: string
+  invoice_number: string
+  purchase_date: string
+  notes: string
+  total: string
+  paid: string | null
+  item_count: number | null
+  created_by_name: string
+  created_at: string
+  items?: PurchaseItem[]
+}
+
+export interface LedgerRow {
+  date: string
+  type: string
+  reference: string
+  outlet: string
+  debit: string
+  credit: string
+  balance: string
+  id: number
+}

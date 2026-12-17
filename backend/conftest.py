@@ -89,3 +89,77 @@ def client_for(user: User | None) -> APIClient:
 @pytest.fixture
 def api() -> Callable[[User | None], APIClient]:
     return client_for
+
+
+# --- Catalogue / stock fixtures --------------------------------------------------------
+
+
+@pytest.fixture
+def unit(db: Any) -> Any:
+    from catalogue.models import Unit
+
+    return Unit.objects.get_or_create(symbol="pcs", defaults={"name": "Pieces"})[0]
+
+
+@pytest.fixture
+def category(db: Any) -> Any:
+    from catalogue.models import Category
+
+    return Category.objects.get_or_create(name="Drinks")[0]
+
+
+@pytest.fixture
+def make_product(unit: Any, category: Any) -> Callable[..., Any]:
+    from decimal import Decimal
+
+    from catalogue.models import Product, ProductBarcode
+
+    def _make(
+        name: str = "Juice",
+        price: str = "60",
+        cost: str = "0",
+        ptype: str = "packaged",
+        barcode: str | None = None,
+        track_stock: bool = True,
+    ) -> Any:
+        p = Product.objects.create(
+            name=name,
+            sale_price=Decimal(price),
+            cost_price=Decimal(cost),
+            product_type=ptype,
+            unit=unit,
+            category=category,
+            track_stock=track_stock,
+        )
+        if barcode:
+            ProductBarcode.objects.create(product=p, code=barcode)
+        return p
+
+    return _make
+
+
+@pytest.fixture
+def supplier(db: Any) -> Any:
+    from purchasing.models import Supplier
+
+    return Supplier.objects.create(name="Shan Distributors")
+
+
+@pytest.fixture
+def buy(owner: User, outlet: Outlet, supplier: Any) -> Callable[..., Any]:
+    """Receive a purchase: buy(product, qty, cost)."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from purchasing.services import PurchaseLine, create_purchase
+
+    def _buy(product: Any, qty: str, cost: str, at: Outlet | None = None, **kw: Any) -> Any:
+        return create_purchase(
+            actor=owner,
+            outlet=at or outlet,
+            supplier=supplier,
+            purchase_date=dt.date.today(),
+            lines=[PurchaseLine(product=product, quantity=Decimal(qty), unit_cost=Decimal(cost), **kw)],
+        )
+
+    return _buy

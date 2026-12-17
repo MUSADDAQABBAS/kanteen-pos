@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Settings, ScrollText, UserCog } from 'lucide-react'
+import { Boxes, Package, PackagePlus, ScrollText, Settings, Truck, UserCog } from 'lucide-react'
 import type { Me } from '@/lib/types'
 
 export interface NavItem {
@@ -15,8 +15,18 @@ export interface NavGroup {
 }
 
 const owner = (me: Me) => me.role === 'owner'
+const backOffice = (me: Me) => me.permissions.back_office
 
 export const NAV: NavGroup[] = [
+  {
+    label: 'Catalogue & stock',
+    items: [
+      { to: '/products', label: 'Products', icon: Package, show: () => true },
+      { to: '/stock', label: 'Stock', icon: Boxes, show: backOffice },
+      { to: '/purchases', label: 'Purchases', icon: PackagePlus, show: backOffice },
+      { to: '/suppliers', label: 'Suppliers', icon: Truck, show: backOffice },
+    ],
+  },
   {
     label: 'Administration',
     items: [
