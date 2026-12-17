@@ -1,0 +1,59 @@
+import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router'
+import { useAuth } from '@/auth/AuthProvider'
+import { AppShell } from '@/components/layout/AppShell'
+import { homePath } from '@/components/layout/nav'
+import { ErrorState } from '@/components/ui/states'
+import type { Me } from '@/lib/types'
+import { AccountPage } from '@/pages/AccountPage'
+import { AuditLogPage } from '@/pages/AuditLogPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { SettingsPage } from '@/pages/settings/SettingsPage'
+
+function FullScreenLoading() {
+  return (
+    <div className="flex h-full items-center justify-center" role="status" aria-label="Loading">
+      <span className="size-6 animate-spin rounded-full border-2 border-primary border-r-transparent" />
+    </div>
+  )
+}
+
+function RequireAuth() {
+  const { me, loading, error } = useAuth()
+  const location = useLocation()
+  if (loading) return <FullScreenLoading />
+  if (error && !me) return <ErrorState error={error} onRetry={() => window.location.reload()} className="h-full" />
+  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return <Outlet />
+}
+
+function Allow({ when }: { when: (me: Me) => boolean }) {
+  const { me } = useAuth()
+  if (!me || !when(me)) return <Navigate to={me ? homePath(me) : '/login'} replace />
+  return <Outlet />
+}
+
+function Home() {
+  const { me } = useAuth()
+  return <Navigate to={me ? homePath(me) : '/login'} replace />
+}
+
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <Home /> },
+          { path: 'account', element: <AccountPage /> },
+          { element: <Allow when={(me) => me.role === 'owner'} />, children: [
+            { path: 'settings', element: <SettingsPage /> },
+            { path: 'audit', element: <AuditLogPage /> },
+          ] },
+          { path: '*', element: <Home /> },
+        ],
+      },
+    ],
+  },
+])
