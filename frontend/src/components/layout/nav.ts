@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Boxes, Package, PackagePlus, ScrollText, Settings, Truck, UserCog } from 'lucide-react'
+import { Clock, Receipt, ShoppingCart, Boxes, Package, PackagePlus, ScrollText, Settings, Truck, UserCog } from 'lucide-react'
 import type { Me } from '@/lib/types'
 
 export interface NavItem {
@@ -18,6 +18,14 @@ const owner = (me: Me) => me.role === 'owner'
 const backOffice = (me: Me) => me.permissions.back_office
 
 export const NAV: NavGroup[] = [
+  {
+    label: 'Selling',
+    items: [
+      { to: '/pos', label: 'Sale screen', icon: ShoppingCart, show: () => true },
+      { to: '/sales', label: 'Sales', icon: Receipt, show: backOffice },
+      { to: '/shifts', label: 'Shifts', icon: Clock, show: backOffice },
+    ],
+  },
   {
     label: 'Catalogue & stock',
     items: [
@@ -42,5 +50,6 @@ export function visibleNav(me: Me): NavGroup[] {
 }
 
 export function homePath(me: Me): string {
+  if (!me.permissions.back_office) return '/pos'
   return visibleNav(me)[0]?.items[0]?.to ?? '/account'
 }

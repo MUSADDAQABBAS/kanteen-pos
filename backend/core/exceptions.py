@@ -42,7 +42,9 @@ def _first_message(data: Any) -> str:
         for key, value in data.items():
             msg = _first_message(value)
             if msg:
-                return msg if key in ("non_field_errors", "detail") else f"{key.replace('_', ' ').capitalize()}: {msg}"
+                if key in ("non_field_errors", "detail") or not isinstance(key, str):
+                    return msg
+                return f"{key.replace('_', ' ').capitalize()}: {msg}"
     if isinstance(data, list) and data:
         return _first_message(data[0])
     if isinstance(data, str):

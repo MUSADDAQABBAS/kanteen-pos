@@ -36,3 +36,26 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
 - **Scanner detection** uses the average gap between keys (default 35 ms) and treats a pause longer
   than 4 × the threshold as a new burst. If a text box had focus, its value is restored to what it
   was before the scan. Fields marked `data-scan="native"` (search boxes, barcode fields) keep the scan.
+- **A sale belongs to the shift's cashier.** Only the user who opened the shift on a terminal can sell
+  on it; one open shift per terminal and per user (database constraints).
+- **Cost snapshot fallback:** if an outlet has never received an item (average cost 0), the sale uses
+  the product's last purchase cost so profit is not overstated.
+- **Prices:** the server records the price the customer was charged. Any difference from the current
+  price (stale catalogue, offline) is accepted and flagged with a notification, online or offline.
+- **Discount limits** are a % of the sale before discounts. Above the seller's limit a manager approves
+  with their PIN at payment (needs the connection). An offline sale above the limit is kept and flagged,
+  because the money has already changed hands.
+- **Credit sales and approved discounts are server-first:** the terminal sends them and waits for the
+  server to accept before showing success. Ordinary cash/card/wallet/bank sales are saved locally first.
+- **Refunds** are paid from the refunder's open shift at the same outlet (cash reduces expected cash),
+  or back to the customer's account for credit sales. Partial refunds round down; the last unit gets the
+  exact remainder so refunds of a line always add up to what was paid.
+- **Prepared items that do not track stock** cannot be "returned to stock"; their cost stays in cost of
+  goods sold when refunded (the food is gone).
+- **Voids** reverse stock at the original unit cost and are only possible in the shift that is still open.
+- **Managers can close an abandoned shift from the back office**; any sales still stored on that counter
+  will arrive later and go to the review list.
+- **Keyboard map** (F5/F11/F12 untouched): F2 pay, F3 search, F4 hold, F6 held carts, F7 discount,
+  F8 customer, F9 clear, Del remove line, +/- quantity, arrows select line. In payment: F2 cash, F3 card,
+  F4 wallet, F6 exact, F7–F9 quick cash amounts, Enter complete.
+- **Toasts appear at the top centre** so they never cover the Pay button.

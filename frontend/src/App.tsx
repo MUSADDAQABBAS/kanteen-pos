@@ -13,6 +13,9 @@ import { PurchasesPage } from '@/pages/purchases/PurchasesPage'
 import { ReceivePage } from '@/pages/purchases/ReceivePage'
 import { SuppliersPage } from '@/pages/purchases/SuppliersPage'
 import { StockPage } from '@/pages/stock/StockPage'
+import { PosPage } from '@/pos/PosPage'
+import { SalesPage } from '@/pages/sales/SalesPage'
+import { ShiftsPage } from '@/pages/sales/ShiftsPage'
 
 function FullScreenLoading() {
   return (
@@ -47,6 +50,7 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      { path: 'pos', element: <PosPage /> },
       {
         element: <AppShell />,
         children: [
@@ -58,6 +62,8 @@ export const router = createBrowserRouter([
             { path: 'purchases', element: <PurchasesPage /> },
             { path: 'purchases/new', element: <ReceivePage /> },
             { path: 'suppliers', element: <SuppliersPage /> },
+            { path: 'sales', element: <SalesPage /> },
+            { path: 'shifts', element: <ShiftsPage /> },
           ] },
           { element: <Allow when={(me) => me.role === 'owner'} />, children: [
             { path: 'settings', element: <SettingsPage /> },
