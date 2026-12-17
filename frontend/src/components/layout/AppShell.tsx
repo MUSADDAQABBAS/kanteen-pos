@@ -10,6 +10,7 @@ import { getTheme, setTheme, type ThemeChoice } from '@/lib/theme'
 import { titleCase } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { visibleNav } from './nav'
+import { NotificationBell } from './Notifications'
 
 function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const me = useMe()
@@ -115,6 +116,7 @@ export function AppShell() {
         </div>
         <SidebarNav collapsed={collapsed} />
         <div className="border-t border-border p-2">
+          {!collapsed && <NotificationBell />}
           <UserMenu collapsed={collapsed} />
           <Button variant="ghost" size="sm" className={cn('mt-1 w-full text-muted-foreground', collapsed ? 'px-0' : 'justify-start')} onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <ChevronsRight /> : <><ChevronsLeft /> Collapse</>}
@@ -140,6 +142,8 @@ export function AppShell() {
             <Menu />
           </Button>
           <Logo name={name} />
+          <span className="flex-1" />
+          <NotificationBell compact />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6">

@@ -69,3 +69,16 @@ class ReportView(APIView):
                 "extra": table.extra,
             }
         )
+
+
+class DashboardView(APIView):
+    permission_classes = [IsManagerOrOwner]
+
+    def get(self, request: Request) -> Response:
+        from .dashboard import dashboard
+
+        user = user_of(request)
+        params = dict(request.query_params.items())
+        params.pop("date_to", None)
+        f = services.build_filters(user, params)
+        return Response(dashboard(user, f))

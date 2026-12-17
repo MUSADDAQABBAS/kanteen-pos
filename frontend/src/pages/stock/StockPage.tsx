@@ -20,6 +20,8 @@ import { useCategories, useOutletChoice } from '@/lib/queries'
 import type { Movement, OutletRef, Product } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { AdjustDialog } from './AdjustDialog'
+import { CountsTab } from './CountsTab'
+import { TransfersTab } from './TransfersTab'
 import { ProductionDialog } from './ProductionDialog'
 
 export function StockPage() {
@@ -37,11 +39,13 @@ export function StockPage() {
         </>} />
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <TabsList><TabsTrigger value="levels">Levels</TabsTrigger><TabsTrigger value="movements">Movement history</TabsTrigger></TabsList>
+          <TabsList><TabsTrigger value="levels">Levels</TabsTrigger><TabsTrigger value="movements">Movement history</TabsTrigger><TabsTrigger value="counts">Counts</TabsTrigger><TabsTrigger value="transfers">Transfers</TabsTrigger></TabsList>
           <OutletSelect value={outlet.id} onChange={setOutlet} outlets={outlets} />
         </div>
         <TabsContent value="levels"><Levels outlet={outlet} /></TabsContent>
         <TabsContent value="movements"><Movements outlet={outlet} /></TabsContent>
+        <TabsContent value="counts"><CountsTab outlet={outlet} /></TabsContent>
+        <TabsContent value="transfers"><TransfersTab outlet={outlet} /></TabsContent>
       </Tabs>
       {dialog === 'adjust' && <AdjustDialog outlet={outlet} onClose={() => setDialog(null)} />}
       {dialog === 'production' && <ProductionDialog outlet={outlet} onClose={() => setDialog(null)} />}

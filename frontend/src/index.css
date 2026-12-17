@@ -37,7 +37,9 @@
 
   --ring: #0d5c3e;
   --overlay: rgb(10 15 12 / 0.45);
-  --chart-1: #0d5c3e;
+  /* Chart fills validated with the dataviz palette checks (lightness band, chroma, contrast). */
+  --chart-1: #1f7a55;
+  --chart-context: #b7c0bb;
   --chart-2: #5b8f7a;
   --chart-3: #9fbfb1;
   --chart-4: #b45309;
@@ -75,7 +77,8 @@
 
   --ring: #4cc38a;
   --overlay: rgb(0 0 0 / 0.6);
-  --chart-1: #4cc38a;
+  --chart-1: #3fae7c;
+  --chart-context: #5f6e67;
   --chart-2: #2f8a64;
   --chart-3: #8fb5a4;
   --chart-4: #f0b240;
@@ -110,6 +113,7 @@
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
   --color-chart-1: var(--chart-1);
+  --color-chart-context: var(--chart-context);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);

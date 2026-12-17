@@ -7,6 +7,7 @@ import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
+from functools import partial
 from typing import Any
 
 from django.db import transaction
@@ -277,3 +278,133 @@ def verify_stock() -> list[dict[str, Any]]:
         if key not in seen:
             problems.append({"outlet": key[0], "product": key[1], "level": None, "movements": total})
     return problems
+
+
+# --- Stock counts and transfers --------------------------------------------------------------
+
+
+@transaction.atomic
+def save_count_lines(*, actor: User, count_id: int, lines: list[tuple[Product, Decimal]]) -> None:
+    from .models import StockCount, StockCountLine
+
+    count = StockCount.objects.select_for_update().get(pk=count_id)
+    if count.status != StockCount.Status.OPEN:
+        raise BusinessError("This count is finished.")
+    for product, qty in lines:
+        if qty < 0:
+            raise BusinessError("Counted quantity cannot be negative.")
+        if not product.track_stock:
+            raise BusinessError(f"{product.name} does not track stock.")
+        StockCountLine.objects.update_or_create(count=count, product=product, defaults={"counted_quantity": q3(qty)})
+
+
+@transaction.atomic
+def post_count(*, actor: User, count_id: int, request: Any = None) -> Any:
+    """Apply a count: the difference to the system quantity at this moment becomes a movement.
+
+    Ingredient differences are booked as usage (consumption), everything else as a count adjustment.
+    """
+    from .models import StockCount
+
+    count = StockCount.objects.select_for_update().get(pk=count_id)
+    if count.status != StockCount.Status.OPEN:
+        raise BusinessError("This count is already finished.")
+    lines = list(count.lines.select_related("product"))
+    if not lines:
+        raise BusinessError("Count at least one item before posting.")
+    levels = lock_levels(count.outlet_id, [ln.product_id for ln in lines])
+    changes = []
+    for ln in lines:
+        level = levels[ln.product_id]
+        ln.expected_quantity = level.quantity
+        ln.unit_cost = level.avg_cost
+        ln.save(update_fields=["expected_quantity", "unit_cost"])
+        diff = ln.counted_quantity - level.quantity
+        if diff != 0:
+            kind = MovementKind.USAGE if ln.product.product_type == ProductType.INGREDIENT else MovementKind.COUNT
+            apply_movement(
+                level,
+                kind=kind,
+                quantity=diff,
+                unit_cost=level.avg_cost if diff > 0 else None,
+                user=actor,
+                ref=Ref("count", str(count.pk)),
+                reason=f"Stock count #{count.pk}",
+            )
+            changes.append(
+                {"product": ln.product.name, "expected": ln.expected_quantity, "counted": ln.counted_quantity}
+            )
+        if level.needs_count:
+            level.needs_count = False
+            level.save(update_fields=["needs_count", "updated_at"])
+        transaction.on_commit(partial(resolve_negative, count.outlet_id, ln.product_id))
+    count.status = StockCount.Status.POSTED
+    count.posted_by = actor
+    count.posted_at = timezone.now()
+    count.save()
+    audit.record(
+        "stock_count_posted",
+        user=actor,
+        entity=count,
+        outlet=count.outlet_id,
+        request=request,
+        new={"lines": len(lines), "differences": changes[:100]},
+    )
+    return count
+
+
+@transaction.atomic
+def transfer_stock(
+    *,
+    actor: User,
+    from_outlet: Outlet,
+    to_outlet: Outlet,
+    lines: list[tuple[Product, Decimal]],
+    note: str = "",
+    request: Any = None,
+) -> Any:
+    """Move stock between outlets in one step, at the sending outlet's average cost."""
+    from .models import Transfer, TransferLine
+
+    if from_outlet.pk == to_outlet.pk:
+        raise BusinessError("Choose two different outlets.")
+    if not lines:
+        raise BusinessError("Add at least one item.")
+    levels = lock_levels_multi([(o, p.pk) for p, _ in lines for o in (from_outlet.pk, to_outlet.pk)])
+    transfer = Transfer.objects.create(from_outlet=from_outlet, to_outlet=to_outlet, note=note, created_by=actor)
+    for product, qty in lines:
+        if not product.track_stock:
+            raise BusinessError(f"{product.name} does not track stock.")
+        if qty <= 0:
+            raise BusinessError("Quantities must be more than zero.")
+        src = levels[(from_outlet.pk, product.pk)]
+        cost = src.avg_cost if src.avg_cost > 0 else product.cost_price
+        ref = Ref("transfer", str(transfer.pk))
+        apply_movement(
+            src,
+            kind=MovementKind.TRANSFER_OUT,
+            quantity=-qty,
+            unit_cost=cost,
+            user=actor,
+            ref=ref,
+            reason=f"To {to_outlet.name}",
+        )
+        apply_movement(
+            levels[(to_outlet.pk, product.pk)],
+            kind=MovementKind.TRANSFER_IN,
+            quantity=qty,
+            unit_cost=cost,
+            user=actor,
+            ref=ref,
+            reason=f"From {from_outlet.name}",
+        )
+        TransferLine.objects.create(transfer=transfer, product=product, quantity=q3(qty), unit_cost=cost)
+    audit.record(
+        "stock_transfer",
+        user=actor,
+        entity=transfer,
+        outlet=from_outlet,
+        request=request,
+        new={"to": to_outlet.name, "lines": [{"product": p.name, "qty": q} for p, q in lines]},
+    )
+    return transfer

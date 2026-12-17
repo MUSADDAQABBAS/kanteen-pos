@@ -9,7 +9,7 @@ from catalogue.models import Product
 from core.access import CostFieldsMixin
 from core.models import Outlet
 
-from .models import ADJUST_KINDS_SET, Production, StockMovement
+from .models import ADJUST_KINDS_SET, Production, StockCount, StockCountLine, StockMovement, Transfer
 
 
 class MovementSerializer(CostFieldsMixin, serializers.ModelSerializer[StockMovement]):
@@ -79,4 +79,98 @@ class ProductionListSerializer(serializers.ModelSerializer[Production]):
             "business_date",
             "created_by_name",
             "created_at",
+        ]
+
+
+class CountLineSerializer(CostFieldsMixin, serializers.ModelSerializer[Any]):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    unit_symbol = serializers.CharField(source="product.unit.symbol", read_only=True)
+    difference = serializers.SerializerMethodField()
+
+    class Meta:
+        model = StockCountLine
+        fields = [
+            "id",
+            "product",
+            "product_name",
+            "unit_symbol",
+            "counted_quantity",
+            "expected_quantity",
+            "difference",
+            "unit_cost",
+        ]
+        cost_fields = ("unit_cost",)
+
+    def get_difference(self, line: Any) -> str | None:
+        if line.expected_quantity is None:
+            return None
+        return str(line.counted_quantity - line.expected_quantity)
+
+
+class CountSerializer(serializers.ModelSerializer[Any]):
+    outlet_name = serializers.CharField(source="outlet.name", read_only=True)
+    created_by_name = serializers.CharField(source="created_by.name", read_only=True)
+    posted_by_name = serializers.CharField(source="posted_by.name", read_only=True, default=None)
+    line_count = serializers.IntegerField(read_only=True, default=None)
+
+    class Meta:
+        model = StockCount
+        fields = [
+            "id",
+            "outlet",
+            "outlet_name",
+            "status",
+            "note",
+            "created_by_name",
+            "created_at",
+            "posted_by_name",
+            "posted_at",
+            "line_count",
+        ]
+        read_only_fields = ["status", "created_at", "posted_at"]
+
+
+class CountLinesInput(serializers.Serializer[dict[str, Any]]):
+    lines = ProductionItemSerializer(many=True, min_length=1, max_length=2000)  # type: ignore[call-arg]
+
+    def validate_lines(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return value
+
+
+class TransferLineInput(serializers.Serializer[dict[str, Any]]):
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    quantity = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=Decimal("0.001"))
+
+
+class TransferInput(serializers.Serializer[dict[str, Any]]):
+    from_outlet = serializers.PrimaryKeyRelatedField(queryset=Outlet.objects.filter(is_active=True))
+    to_outlet = serializers.PrimaryKeyRelatedField(queryset=Outlet.objects.filter(is_active=True))
+    note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    lines = TransferLineInput(many=True, min_length=1, max_length=500)  # type: ignore[call-arg]
+
+
+class TransferSerializer(serializers.ModelSerializer[Any]):
+    from_outlet_name = serializers.CharField(source="from_outlet.name", read_only=True)
+    to_outlet_name = serializers.CharField(source="to_outlet.name", read_only=True)
+    created_by_name = serializers.CharField(source="created_by.name", read_only=True)
+    lines = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Transfer
+        fields = [
+            "id",
+            "from_outlet",
+            "from_outlet_name",
+            "to_outlet",
+            "to_outlet_name",
+            "note",
+            "created_by_name",
+            "created_at",
+            "lines",
+        ]
+
+    def get_lines(self, t: Any) -> list[dict[str, Any]]:
+        return [
+            {"product": ln.product_id, "product_name": ln.product.name, "quantity": str(ln.quantity)}
+            for ln in t.lines.all()
         ]

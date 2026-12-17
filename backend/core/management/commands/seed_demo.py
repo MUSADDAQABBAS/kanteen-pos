@@ -347,7 +347,7 @@ class Command(BaseCommand):
                 product_type=ProductType.INGREDIENT,
                 reorder_level=Decimal("5"),
             )
-            ingredients.append((p, Decimal(str(rate))))
+            ingredients.append((p, Decimal(str(rate)) / 110))
         for p in [*products, *prepared]:
             PriceHistory.objects.create(
                 product=p, new_sale_price=p.sale_price, new_cost_price=p.cost_price, changed_by=owner, note="created"
@@ -476,15 +476,15 @@ class Command(BaseCommand):
                             lines.append((p, need.to_integral_value(), buy_cost))
                     if lines:
                         purchase(outlet, suppliers[oi % 3], day, lines, mgr)
-                    ing = [
-                        (
-                            p,
-                            Decimal(random.choice([20, 25, 30])),
-                            (p.cost_price * Decimal(random.uniform(0.95, 1.08))).quantize(Q2),
-                        )
-                        for p, _ in ingredients
-                    ]
-                    purchase(outlet, suppliers[3], day, ing, mgr)
+                    # Top ingredients up to about a week and a half of kitchen use.
+                    ing = []
+                    for p, ing_rate in ingredients:
+                        target = (ing_rate * Decimal("110000")).quantize(Decimal("1"))
+                        need = target - stock.qty[(outlet.pk, p.pk)]
+                        if need > 0:
+                            ing.append((p, need, (p.cost_price * Decimal(random.uniform(0.95, 1.08))).quantize(Q2)))
+                    if ing:
+                        purchase(outlet, suppliers[3], day, ing, mgr)
                 if weekend and random.random() < 0.6:
                     continue
                 day_end = min(at(day, 17.5), now) if day == today else at(day, 17.5)

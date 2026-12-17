@@ -86,3 +86,15 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
 - **seed_demo** writes history in bulk for speed but builds every stock movement exactly like the stock engine;
   it finishes by running the stock check. It refuses to run in production and, unless `--flush` is given,
   on a database that already has products or sales.
+
+## Oversight
+- **Dashboard** shows one calendar day (today by default) for the outlets the user can see; it refreshes on
+  every sale, void or refund through the websocket and also polls every minute as a fallback.
+- **Chart colours** were checked with the palette validator: series green #1f7a55 (light) / #3fae7c (dark);
+  the comparison series is a context grey, and the hourly chart has a table view because that grey is below
+  3:1 contrast in light mode.
+- **Stock counts are blind:** the system quantity is captured when the count is posted, not shown while
+  counting. Partial counts are allowed (only counted items change). Ingredient differences post as usage.
+- **Alerts** (Celery beat): low stock every 30 minutes (opened once per item and outlet, resolved when restocked),
+  expiry each morning from purchase expiry dates while the outlet still holds the item, plus cash differences,
+  negative stock, price differences and sales to review raised as they happen.
