@@ -98,3 +98,15 @@ Choices made where the brief was silent or ambiguous. Newest at the bottom of ea
 - **Alerts** (Celery beat): low stock every 30 minutes (opened once per item and outlet, resolved when restocked),
   expiry each morning from purchase expiry dates while the outlet still holds the item, plus cash differences,
   negative stock, price differences and sales to review raised as they happen.
+
+## Release
+- **Suppliers are business-wide, figures are not:** a manager sees supplier balances, ledgers and payments for
+  their own outlets only; the owner sees everything, including the opening balance. A manager's supplier payment
+  always belongs to an outlet. **Customers are shared** across outlets on purpose (a student can buy anywhere).
+- **Backups** are `pg_dump` custom-format files, checked with `pg_restore --list` right after writing, copied
+  off-server with rclone when `BACKUP_REMOTE` is set, and pruned after `BACKUP_KEEP_DAYS`. `test_restore.sh`
+  restores into a scratch database, compares row counts and runs the stock check.
+- **HTTPS** is terminated by Caddy; Django also redirects to HTTPS in production (health check exempt) and sends
+  HSTS for one year. HSTS preload is left to the domain owner. drf-spectacular schema-inference warnings are
+  silenced because they only affect the API docs page.
+- **Let's Encrypt contact email is optional** (`ACME_EMAIL`); Caddy works without it.

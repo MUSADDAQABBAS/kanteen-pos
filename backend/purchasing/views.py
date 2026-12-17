@@ -9,7 +9,8 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core.access import IsManagerOrOwner, filter_by_outlet, require_outlet, user_of
+from core.access import IsManagerOrOwner, filter_by_outlet, outlet_ids, require_outlet, user_of
+from core.exceptions import BusinessError
 from core.views import AuditedModelViewSet
 
 from . import services
@@ -34,15 +35,19 @@ class SupplierViewSet(AuditedModelViewSet):
     ordering_fields = ["name"]
 
     def get_queryset(self) -> QuerySet[Supplier]:
-        return services.with_balances(Supplier.objects.all())
+        return services.with_balances(Supplier.objects.all(), outlet_ids(user_of(self.request)))
+
+    def get_serializer_context(self) -> dict[str, Any]:
+        return {**super().get_serializer_context(), "all_outlets": outlet_ids(user_of(self.request)) is None}
 
     @action(detail=True)
     def ledger(self, request: Request, pk: str | None = None) -> Response:
         supplier = self.get_object()
-        rows = services.supplier_ledger(supplier)
+        ids = outlet_ids(user_of(request))
+        rows = services.supplier_ledger(supplier, ids)
         return Response(
             {
-                "opening_balance": f"{supplier.opening_balance:.2f}",
+                "opening_balance": f"{supplier.opening_balance if ids is None else 0:.2f}",
                 "rows": [
                     {
                         **r,
@@ -73,8 +78,12 @@ class PurchaseViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
             .annotate(t=Sum("amount"))
             .values("t")
         )
-        qs = Purchase.objects.select_related("supplier", "outlet", "created_by").annotate(
-            item_count=Count("items"), paid=Coalesce(Subquery(paid, output_field=dec), Value(0), output_field=dec)
+        qs = (
+            Purchase.objects.select_related("supplier", "outlet", "created_by")
+            .annotate(
+                item_count=Count("items"), paid=Coalesce(Subquery(paid, output_field=dec), Value(0), output_field=dec)
+            )
+            .order_by("-purchase_date", "-id")
         )
         if self.action == "retrieve":
             qs = qs.prefetch_related("items__product__unit")
@@ -116,11 +125,21 @@ class SupplierPaymentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, vie
     filterset_fields = {"supplier": ["exact"], "payment_date": ["gte", "lte"], "method": ["exact"]}
 
     def get_queryset(self) -> QuerySet[SupplierPayment]:
-        return SupplierPayment.objects.select_related("supplier", "created_by")
+        qs = SupplierPayment.objects.select_related("supplier", "created_by")
+        return filter_by_outlet(qs, user_of(self.request))
 
     def perform_create(self, serializer: Any) -> None:
         d = serializer.validated_data
-        outlet = require_outlet(user_of(self.request), d["outlet"]) if d.get("outlet") else None
+        user = user_of(self.request)
+        ids = outlet_ids(user)
+        if d.get("outlet"):
+            outlet = require_outlet(user, d["outlet"])
+        elif ids is None:
+            outlet = None  # owner: paid from head office
+        elif len(ids) == 1:
+            outlet = require_outlet(user, ids[0])
+        else:
+            raise BusinessError("Choose which outlet paid the supplier.")
         serializer.instance = services.record_payment(
             actor=user_of(self.request),
             supplier=d["supplier"],

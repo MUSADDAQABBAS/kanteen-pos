@@ -1,0 +1,87 @@
+# Production stack. See DEPLOYMENT.md.
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: campusmart
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: prod
+  image: campusmart-backend:latest
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    ENVIRONMENT: production
+    DJANGO_DEBUG: "false"
+    SECURE_COOKIES: "true"
+    DJANGO_ALLOWED_HOSTS: ${DOMAIN:?Set DOMAIN in .env},backend,localhost
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://${DOMAIN}${PUBLIC_PORT_SUFFIX:-}
+    DATABASE_URL: postgres://${POSTGRES_USER:-campusmart}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-campusmart}
+    REDIS_URL: redis://redis:6379/0
+    MEDIA_ROOT: /app/media
+    BACKUP_DIR: /backups
+  volumes:
+    - media:/app/media
+    - ./backups:/backups
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  db:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-campusmart}
+      POSTGRES_USER: ${POSTGRES_USER:-campusmart}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    <<: *backend
+    command: sh -c "python manage.py migrate --noinput && exec daphne -b 0.0.0.0 -p 8000 --proxy-headers campusmart.asgi:application"
+
+  worker:
+    <<: *backend
+    command: celery -A campusmart worker -l info --concurrency 2
+    healthcheck: { disable: true }
+
+  beat:
+    <<: *backend
+    command: celery -A campusmart beat -l info --schedule /tmp/celerybeat-schedule
+    healthcheck: { disable: true }
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: web
+    image: campusmart-web:latest
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      CADDY_GLOBAL: ${ACME_EMAIL:+email ${ACME_EMAIL}}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [backend]
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

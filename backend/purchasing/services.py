@@ -219,24 +219,35 @@ def create_supplier_return(
     return ret
 
 
-def _sum_sub(model: Any, field: str, extra: dict[str, Any] | None = None) -> Subquery:
-    qs = model.objects.filter(supplier=OuterRef("pk"), **(extra or {})).values("supplier")
+def _sum_sub(model: Any, field: str, outlets: list[int] | None) -> Subquery:
+    qs = model.objects.filter(supplier=OuterRef("pk"))
+    if outlets is not None:
+        qs = qs.filter(outlet__in=outlets)
+    qs = qs.values("supplier")
     return Subquery(qs.annotate(t=Sum(field)).values("t"), output_field=DecimalField(max_digits=14, decimal_places=2))
 
 
-def with_balances(qs: QuerySet[Supplier]) -> QuerySet[Supplier]:
+def with_balances(qs: QuerySet[Supplier], outlets: list[int] | None = None) -> QuerySet[Supplier]:
+    """Balance owed. For a manager (``outlets`` given) only their outlets' purchases, payments and returns."""
     dec: DecimalField[Any, Any] = DecimalField(max_digits=14, decimal_places=2)
     return qs.annotate(
-        purchases_total=Coalesce(_sum_sub(Purchase, "total"), Value(ZERO), output_field=dec),
-        payments_total=Coalesce(_sum_sub(SupplierPayment, "amount"), Value(ZERO), output_field=dec),
-        returns_total=Coalesce(_sum_sub(SupplierReturn, "credit_total"), Value(ZERO), output_field=dec),
+        purchases_total=Coalesce(_sum_sub(Purchase, "total", outlets), Value(ZERO), output_field=dec),
+        payments_total=Coalesce(_sum_sub(SupplierPayment, "amount", outlets), Value(ZERO), output_field=dec),
+        returns_total=Coalesce(_sum_sub(SupplierReturn, "credit_total", outlets), Value(ZERO), output_field=dec),
     )
 
 
-def supplier_ledger(supplier: Supplier) -> list[dict[str, Any]]:
+def supplier_ledger(supplier: Supplier, outlets: list[int] | None = None) -> list[dict[str, Any]]:
     """Purchases, payments and returns in date order with a running balance owed to the supplier."""
     entries: list[dict[str, Any]] = []
-    for p in supplier.purchases.select_related("outlet").all():
+    purchases = supplier.purchases.select_related("outlet").all()
+    payments = supplier.payments.all()
+    returns = supplier.returns.select_related("outlet").all()
+    if outlets is not None:
+        purchases = purchases.filter(outlet__in=outlets)
+        payments = payments.filter(outlet__in=outlets)
+        returns = returns.filter(outlet__in=outlets)
+    for p in purchases:
         entries.append(
             {
                 "date": p.purchase_date,
@@ -249,7 +260,7 @@ def supplier_ledger(supplier: Supplier) -> list[dict[str, Any]]:
                 "id": p.pk,
             }
         )
-    for pay in supplier.payments.all():
+    for pay in payments:
         entries.append(
             {
                 "date": pay.payment_date,
@@ -262,7 +273,7 @@ def supplier_ledger(supplier: Supplier) -> list[dict[str, Any]]:
                 "id": pay.pk,
             }
         )
-    for r in supplier.returns.select_related("outlet").all():
+    for r in returns:
         entries.append(
             {
                 "date": r.return_date,
@@ -276,7 +287,7 @@ def supplier_ledger(supplier: Supplier) -> list[dict[str, Any]]:
             }
         )
     entries.sort(key=lambda e: (e["date"], e["created_at"]))
-    balance = supplier.opening_balance
+    balance = supplier.opening_balance if outlets is None else ZERO
     for e in entries:
         balance = balance + e["credit"] - e["debit"]
         e["balance"] = balance

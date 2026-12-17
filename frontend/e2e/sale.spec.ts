@@ -36,3 +36,37 @@ test('scan to receipt: a cash sale with only scanner and keyboard', async ({ pag
   expect(sale.change_given).toBe('370.00')
   expect(sale.cost_total).toBeUndefined() // cashier never receives cost
 })
+
+test('a scanned item appears in the cart in under 100 ms', async ({ page }) => {
+  await openTill(page)
+  // Dispatch scanner keystrokes inside the page and time Enter → cart line painted.
+  const timings = await page.evaluate(async (codes: string[]) => {
+    const out: number[] = []
+    for (const code of codes) {
+      const before = document.querySelectorAll('[aria-label="Items in cart"] li[data-selected]').length
+      for (const ch of code) window.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }))
+      const t0 = performance.now()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await new Promise<void>((resolve) => {
+        const check = () => {
+          const total = document.querySelector('[data-testid="cart-total"]')?.textContent
+          if (document.querySelectorAll('[aria-label="Items in cart"] li[data-selected]').length !== before || total !== window.__lastTotal) {
+            window.__lastTotal = total ?? ''
+            requestAnimationFrame(() => resolve())
+          } else requestAnimationFrame(check)
+        }
+        check()
+      })
+      out.push(performance.now() - t0)
+      await new Promise((r) => setTimeout(r, 200))
+    }
+    return out
+  }, [WATER, CHIPS, WATER, CHIPS, WATER])
+  console.log('scan-to-cart ms:', timings.map((t) => t.toFixed(1)).join(', '))
+  expect(Math.max(...timings)).toBeLessThan(100)
+  await expect(page.getByTestId('cart-total')).toHaveText('Rs 210.00')
+})
+
+declare global {
+  interface Window { __lastTotal: string }
+}

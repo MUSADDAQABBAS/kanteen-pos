@@ -109,3 +109,28 @@ def test_cashier_and_other_outlet_blocked(api, cashier, manager, other_outlet, s
     assert api(cashier).get("/api/purchases/").status_code == 403
     assert api(cashier).get("/api/suppliers/").status_code == 403
     assert api(manager).post("/api/purchases/", body, format="json").status_code == 404
+
+
+def test_manager_sees_only_own_outlets_supplier_figures(
+    api, owner, manager, outlet, other_outlet, supplier, buy, make_product
+):
+    p = make_product()
+    buy(p, "10", "10")  # Rs 100 at the manager's outlet
+    buy(p, "10", "50", at=other_outlet)  # Rs 500 elsewhere
+    api(owner).post(
+        "/api/supplier-payments/",
+        {
+            "supplier": supplier.id,
+            "amount": "200",
+            "payment_date": "2026-12-17",
+            "method": "cash",
+            "outlet": other_outlet.id,
+        },
+        format="json",
+    )
+    assert api(owner).get(f"/api/suppliers/{supplier.id}/").json()["balance"] == "400.00"
+    mgr = api(manager)
+    assert mgr.get(f"/api/suppliers/{supplier.id}/").json()["balance"] == "100.00"
+    rows = mgr.get(f"/api/suppliers/{supplier.id}/ledger/").json()["rows"]
+    assert [r["outlet"] for r in rows] == [outlet.name]
+    assert mgr.get("/api/supplier-payments/").json()["count"] == 0

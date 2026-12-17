@@ -1,5 +1,6 @@
+# Optional: CADDY_GLOBAL="email you@example.com" gives Let's Encrypt a contact address.
 {
-	email {$ACME_EMAIL}
+	{$CADDY_GLOBAL}
 }
 
 {$DOMAIN:localhost} {

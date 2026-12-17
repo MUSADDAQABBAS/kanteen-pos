@@ -159,10 +159,10 @@ ops = st.lists(
 @given(ops)
 def test_required_10_stock_equals_movements_after_random_operations(owner, manager, outlet, make_product, buy, seq):
     """Required test 10: after any mix of operations, every stock level equals the sum of its movements."""
+    from conftest import Till
     from core.models import Terminal
     from sales import services
     from sales.models import Sale, Shift
-    from sales.tests.conftest import Till
 
     terminal = Terminal.objects.get_or_create(code="RT", defaults={"outlet": outlet, "name": "random"})[0]
     Shift.objects.filter(terminal=terminal, status="open").update(status="closed")

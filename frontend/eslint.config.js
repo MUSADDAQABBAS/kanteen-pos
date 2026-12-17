@@ -24,7 +24,7 @@ export default tseslint.config(
   },
   {
     // decimal.js helpers: Decimal#toFixed is exact, not the float version.
-    files: ['src/lib/money.ts', 'src/lib/format.ts', 'src/pos/totals.ts', 'src/**/*.test.ts'],
+    files: ['src/lib/money.ts', 'src/lib/format.ts', 'src/pos/totals.ts', 'src/**/*.test.ts', 'e2e/**'],
     rules: { 'no-restricted-syntax': 'off' },
   },
 )

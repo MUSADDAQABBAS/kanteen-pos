@@ -35,7 +35,8 @@ class SupplierSerializer(serializers.ModelSerializer[Supplier]):
         if not hasattr(s, "purchases_total"):
             return None
         a: Any = s
-        bal = s.opening_balance + a.purchases_total - a.payments_total - a.returns_total
+        opening = s.opening_balance if self.context.get("all_outlets", True) else 0
+        bal = opening + a.purchases_total - a.payments_total - a.returns_total
         return f"{bal:.2f}"
 
     def validate_name(self, value: str) -> str:

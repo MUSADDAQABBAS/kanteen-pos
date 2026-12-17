@@ -12,4 +12,5 @@ app.autodiscover_tasks()
 app.conf.beat_schedule = {
     "stock-alerts": {"task": "inventory.tasks.stock_alerts", "schedule": crontab(minute="*/30")},
     "expiry-alerts": {"task": "inventory.tasks.expiry_alerts", "schedule": crontab(hour=7, minute=0)},
+    "nightly-backup": {"task": "core.tasks.backup_database", "schedule": crontab(hour=2, minute=30)},
 }

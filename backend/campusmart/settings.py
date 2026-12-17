@@ -141,6 +141,8 @@ CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
 
 if IS_PRODUCTION:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]  # the container health check calls plain HTTP inside Docker
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -203,3 +205,11 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env.str("LOG_LEVEL", default="INFO")},
     "loggers": {"django.db.backends": {"level": "WARNING"}},
 }
+
+SILENCED_SYSTEM_CHECKS = [
+    # HSTS preload is a decision for the domain owner (it is hard to undo); see DEPLOYMENT.md.
+    "security.W021",
+    # API documentation could not infer some response shapes; this affects /api/docs only.
+    "drf_spectacular.W001",
+    "drf_spectacular.W002",
+]

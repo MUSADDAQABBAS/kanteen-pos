@@ -108,7 +108,7 @@ function LedgerDialog({ supplier, onClose }: { supplier: Supplier; onClose: () =
 
 function PaymentDialog({ supplier, owed, onClose }: { supplier: Supplier; owed: string; onClose: () => void }) {
   const me = useMe()
-  const [form, setForm] = React.useState({ amount: '', payment_date: todayISO(), method: 'cash', reference: '', notes: '', outlet: me.outlets.length === 1 ? me.outlets[0]!.id : '' as number | '' })
+  const [form, setForm] = React.useState({ amount: '', payment_date: todayISO(), method: 'cash', reference: '', notes: '', outlet: me.role !== 'owner' ? me.outlets[0]?.id ?? '' : '' as number | '' })
   const save = useAction(() => api('supplier-payments/', { method: 'POST', body: { ...form, supplier: supplier.id, outlet: form.outlet || null } }),
     { success: 'Payment recorded', invalidate: [['suppliers'], ['supplier-ledger', supplier.id]], onSuccess: onClose })
   const errs = fieldErrors(save.error)
@@ -123,7 +123,7 @@ function PaymentDialog({ supplier, owed, onClose }: { supplier: Supplier; owed: 
             <Field label="Method" htmlFor="pm"><Select id="pm" value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}><option value="cash">Cash</option><option value="bank">Bank transfer</option><option value="cheque">Cheque</option><option value="wallet">Mobile wallet</option></Select></Field>
           </div>
           <Field label="Reference" htmlFor="pr" hint="Cheque or transaction number."><Input id="pr" value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></Field>
-          {me.outlets.length > 1 && <Field label="Paid from outlet" htmlFor="po"><Select id="po" value={form.outlet} onChange={(e) => setForm({ ...form, outlet: e.target.value ? Number(e.target.value) : '' })}><option value="">Head office</option>{me.outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>}
+          {me.outlets.length > 1 && <Field label="Paid from outlet" htmlFor="po"><Select id="po" value={form.outlet} onChange={(e) => setForm({ ...form, outlet: e.target.value ? Number(e.target.value) : '' })}>{me.role === 'owner' && <option value="">Head office</option>}{me.outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>}
         </div>
       </DialogContent>
     </Dialog>
